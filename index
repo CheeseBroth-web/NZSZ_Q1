@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WANDER｜Interactive Art</title>
+  
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100;200&family=Noto+Sans+JP:wght@300&display=swap" rel="stylesheet">
+  
+  <style>
+    :root {
+      --color-navy: #0A192F;
+      --color-white: #FFFFFF;
+    }
+    body {
+      background-color: var(--color-white);
+      color: var(--color-navy);
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      overflow: hidden; /* 空間の境界をなくす */
+      margin: 0;
+      padding: 0;
+    }
+    
+    /* 背景のタイポグラフィ（テクスチャとしての文字） */
+    .bg-typography {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 15vw;
+      font-weight: 100;
+      letter-spacing: 0.2em;
+      opacity: 0.03; /* 極限まで存在感を薄くする */
+      pointer-events: none;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    /* 猫のコンテナ */
+    #cat-container {
+      position: absolute;
+      top: 0;
+      left: 0;
+      /* JSでtransformを操作するため、中心を基準にする */
+      width: 48px;
+      height: 48px;
+      margin-top: -24px;
+      margin-left: -24px;
+      will-change: transform;
+    }
+  </style>
+</head>
+<body class="w-screen h-screen relative">
+
+  <header class="sr-only">
+    <h1>空間を彷徨う猫のインタラクティブアート</h1>
+  </header>
+
+  <div class="bg-typography" aria-hidden="true">W A N D E R</div>
+
+  <div id="cat-container" aria-label="彷徨う猫">
+    <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#0A192F" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1.1-3.44 0 0-1.89-6.42-.5-7 1.39-.58 4.72.23 6.5 2.23A9.04 9.04 0 0 1 12 5Z"/>
+      <path d="M8 14v.5"/>
+      <path d="M16 14v.5"/>
+      <path d="M11.25 16.25h1.5L12 17l-.75-.75Z"/>
+    </svg>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const cat = document.getElementById('cat-container');
+      
+      // 初期座標（画面中央）
+      let currentX = window.innerWidth / 2;
+      let currentY = window.innerHeight / 2;
+      let isFacingLeft = false;
+
+      // 猫の移動速度（px / ms） - ゆっくりとした歩み
+      const SPEED = 0.04; 
+
+      // 初期配置
+      cat.style.transform = `translate(${currentX}px, ${currentY}px) scaleX(1)`;
+
+      /**
+       * 次の行動を決定するメインループ
+       */
+      function act() {
+        const randomChoice = Math.random();
+
+        // 15%の確率でその場で立ち止まる（Idle）
+        if (randomChoice < 0.15) {
+          pause(getRandomInt(2000, 4000));
+          return;
+        }
+
+        // 次の目的地を決定
+        const margin = 50;
+        const targetX = getRandomInt(margin, window.innerWidth - margin);
+        const targetY = getRandomInt(margin, window.innerHeight - margin);
+
+        // 画面端かどうかを判定（端に近いほど眠りやすい）
+        const isEdge = targetX < 150 || targetX > window.innerWidth - 150 || targetY < 150 || targetY > window.innerHeight - 150;
+
+        walkTo(targetX, targetY, isEdge);
+      }
+
+      /**
+       * 目的地に向かって歩行する
+       */
+      function walkTo(targetX, targetY, isEdge) {
+        const deltaX = targetX - currentX;
+        const deltaY = targetY - currentY;
+        const distance = Math.hypot(deltaX, deltaY);
+        const duration = distance / SPEED;
+
+        // 進行方向に向きを変える
+        isFacingLeft = deltaX < 0;
+        const scaleX = isFacingLeft ? -1 : 1;
+
+        // CSS Transitionを使用して滑らかに移動
+        cat.style.transition = `transform ${duration}ms linear`;
+        cat.style.transform = `translate(${targetX}px, ${targetY}px) scaleX(${scaleX})`;
+
+        currentX = targetX;
+        currentY = targetY;
+
+        // 移動完了後のアクション
+        setTimeout(() => {
+          // 画面端に到達した場合、60%の確率で眠る
+          if (isEdge && Math.random() < 0.6) {
+            sleep(getRandomInt(5000, 12000));
+          } else {
+            act();
+          }
+        }, duration);
+      }
+
+      /**
+       * 立ち止まる（Idle状態）
+       */
+      function pause(duration) {
+        setTimeout(act, duration);
+      }
+
+      /**
+       * 丸まって眠る（Sleep状態）
+       * 最小限の表現として、Y軸を潰すことで香箱座り・伏せを表現する
+       */
+      function sleep(duration) {
+        const scaleX = isFacingLeft ? -1 : 1;
+        
+        // ゆっくりと伏せる
+        cat.style.transition = `transform 1.5s ease-in-out`;
+        cat.style.transform = `translate(${currentX}px, ${currentY}px) scaleX(${scaleX}) scaleY(0.6)`;
+
+        setTimeout(() => {
+          // 起き上がる
+          cat.style.transition = `transform 1s ease-in-out`;
+          cat.style.transform = `translate(${currentX}px, ${currentY}px) scaleX(${scaleX}) scaleY(1)`;
+          
+          setTimeout(act, 1000);
+        }, duration);
+      }
+
+      /**
+       * ユーティリティ関数：指定範囲のランダムな整数を返す
+       */
+      function getRandomInt(min, max) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+      }
+
+      // 1秒後に最初の行動を開始
+      setTimeout(act, 1000);
+      
+      // リサイズ時に画面外に出てしまった場合のフェールセーフ
+      window.addEventListener('resize', () => {
+        if (currentX > window.innerWidth || currentY > window.innerHeight) {
+          currentX = window.innerWidth / 2;
+          currentY = window.innerHeight / 2;
+          cat.style.transition = 'none';
+          cat.style.transform = `translate(${currentX}px, ${currentY}px) scaleX(${isFacingLeft ? -1 : 1})`;
+        }
+      });
+    });
+  </script>
+</body>
+</html>
